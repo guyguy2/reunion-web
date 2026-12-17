@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
     build: { outDir: '../dist/web', emptyOutDir: true },
     server: {
       port: 5173,
-      proxy: { '/api': server, '/media': server },
+      proxy: { '/api': server, '/media': server, '/booth': server },
     },
     test: { root: '.', include: ['tests/**/*.test.ts'], environment: 'node' },
   }

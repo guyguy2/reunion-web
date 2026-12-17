@@ -126,6 +126,12 @@ export function createApp(config: Config, db: Db = openDb(config.dataDir), maile
   app.get('/healthz', (c) => c.json({ ok: true }))
   app.route('/branding', brandingRoutes(config))
 
+  // Standalone photo booth page. Kept out of git in DATA_DIR/booth/index.html because it carries the school's name and emblem.
+  const serveBooth = (c: Context) => sendFile(c, path.join(config.dataDir, 'booth'), 'index.html', 'no-cache')
+  app.get('/booth', serveBooth)
+  app.get('/booth/', serveBooth)
+  app.all('/booth/*', (c) => c.notFound())
+
   // Small bodies only, before anything reads them. The larger upload limits apply once the session is checked.
   app.use('/api/*', (c, next) => (largeBodyLimit(c) ? next() : smallBody(c, next)))
 

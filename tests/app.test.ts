@@ -150,6 +150,40 @@ describe('built client', () => {
   })
 })
 
+describe('photo booth', () => {
+  const boothDir = path.join(dataDir, 'booth')
+  const boothFile = path.join(boothDir, 'index.html')
+  const BOOTH_HTML = '<!doctype html><html lang="he" dir="rtl"><title>Booth</title><body><h1>עמדת צילום</h1></body></html>'
+
+  it('answers 404, not the SPA, when DATA_DIR/booth/index.html is missing', async () => {
+    for (const url of ['/booth', '/booth/']) {
+      const res = await app.request(url)
+      expect(res.status, url).toBe(404)
+      expect(await res.text(), url).not.toBe(INDEX_HTML)
+    }
+  })
+
+  it('serves DATA_DIR/booth/index.html without a session at /booth and /booth/, never cached, and rejects subpaths', async () => {
+    fs.mkdirSync(boothDir, { recursive: true })
+    fs.writeFileSync(boothFile, BOOTH_HTML)
+    try {
+      for (const url of ['/booth', '/booth/']) {
+        const res = await app.request(url)
+        expect(res.status, url).toBe(200)
+        expect(res.headers.get('content-type'), url).toBe('text/html; charset=utf-8')
+        expect(res.headers.get('cache-control'), url).toBe('no-cache')
+        expect(res.headers.get('x-robots-tag'), url).toContain('noindex')
+        expect(await res.text(), url).toBe(BOOTH_HTML)
+      }
+      for (const url of ['/booth/index.html', '/booth/other', '/booth/..%2Freunion.db']) {
+        expect((await app.request(url)).status, url).toBe(404)
+      }
+    } finally {
+      fs.rmSync(boothDir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('event details', () => {
   it('shows the placeholder from content/event.json unless EVENT_JSON is set', async () => {
     const title = async () => ((await (await app.request('/api/event', { headers: { Cookie: member } })).json()) as { title: string }).title
