@@ -19,8 +19,7 @@ test.describe('memories', () => {
     await expect(page.getByRole('heading', { name: 'Shared album' })).toBeVisible()
     await expect(page.getByText('Photos from trips, parties and old haircuts.')).toBeVisible()
     await expect(page.getByText('קישור האלבום עדיין לא הוגדר.')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'לאלבום המלא' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'הוסיפו תמונות משלכם' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'פתיחת האלבום והוספת תמונות' })).toHaveCount(0)
     // The photos request has answered (empty), so the "developing" placeholder is gone and there is nothing to open.
     await expect(page.getByText('מפתחים תמונות...')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^פתיחת תמונה/ })).toHaveCount(0)

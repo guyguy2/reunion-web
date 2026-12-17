@@ -57,15 +57,10 @@ export default function Memories() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, photos])
 
-  const albumButtons = memories?.albumUrl && (
-    <div className="flex flex-wrap gap-3">
-      <a className="btn btn-pink" href={memories.albumUrl} target="_blank" rel="noreferrer">
-        לאלבום המלא
-      </a>
-      <a className="btn btn-plain" href={memories.albumUrl} target="_blank" rel="noreferrer">
-        הוסיפו תמונות משלכם
-      </a>
-    </div>
+  const albumButton = memories?.albumUrl && (
+    <a className="btn btn-pink" href={memories.albumUrl} target="_blank" rel="noreferrer">
+      פתיחת האלבום והוספת תמונות
+    </a>
   )
 
   return (
@@ -81,7 +76,7 @@ export default function Memories() {
         <p className="mt-1 mb-4 max-w-2xl text-lg" dir="auto">
           {memories?.blurb}
         </p>
-        {albumButtons || <p className="font-bold">קישור האלבום עדיין לא הוגדר.</p>}
+        {albumButton || <p className="font-bold">קישור האלבום עדיין לא הוגדר.</p>}
         <p className="mt-3 text-sm">
           האלבום נמצא ב-Google Photos. כדי להוסיף תמונות, פתחו אותו כשאתם מחוברים לחשבון גוגל והשתמשו בכפתור הוספת התמונות.
         </p>
