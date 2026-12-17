@@ -47,6 +47,19 @@ export function removeUpload(dataDir: string, rel: string | null) {
   fs.rmSync(path.join(dataDir, rel), { force: true })
 }
 
+/** Validate, strip EXIF, and store a photo-booth strip at full strip resolution under uploads/booth/. */
+export async function saveBoothPhoto(dataDir: string, input: Buffer): Promise<{ path: string; width: number; height: number }> {
+  const rel = path.join('uploads', 'booth', `${crypto.randomBytes(12).toString('hex')}.jpg`)
+  const dest = path.join(dataDir, rel)
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+  const info = await sharp(input)
+    .rotate()
+    .resize(1600, 4800, { fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 90 })
+    .toFile(dest)
+  return { path: rel, width: info.width, height: info.height }
+}
+
 /** Writes a Deep Zoom pyramid under dataDir/scenes/<dirName>/ and returns the image size plus the relative tiles path. */
 export async function tileScene(dataDir: string, dirName: string, input: Buffer) {
   const rel = path.join('scenes', dirName)

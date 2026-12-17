@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api.ts'
+import { useCallback, useEffect, useState } from 'react'
+import { api, type BoothPhoto } from '../api.ts'
+import { readBoothToken, removeBoothToken } from '../boothTokens.ts'
 import { useStore } from '../store.tsx'
 import { LAYER, useEscape } from '../useEscape.ts'
 
@@ -32,19 +33,51 @@ export function dealIntoColumns<T>(items: T[], columns: number): { item: T; inde
 }
 
 export default function Memories() {
-  const { event } = useStore()
+  const { event, role } = useStore()
   const memories = event?.memories
   const [photos, setPhotos] = useState<AlbumPhoto[] | null>(null)
+  const [boothPhotos, setBoothPhotos] = useState<BoothPhoto[] | null>(null)
   const [open, setOpen] = useState<number | null>(null)
+  const [openBooth, setOpenBooth] = useState<number | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const columns = useColumnCount()
+
+  const loadBoothPhotos = useCallback(() => {
+    api<BoothPhoto[]>('/api/booth/photos')
+      .then(setBoothPhotos)
+      .catch(() => setBoothPhotos([]))
+  }, [])
 
   useEffect(() => {
     api<AlbumPhoto[]>('/api/memories/photos')
       .then(setPhotos)
       .catch(() => setPhotos([]))
+    loadBoothPhotos()
+  }, [loadBoothPhotos])
+
+  // Refresh booth strips when returning from the /booth tab so new or deleted strips sync immediately.
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) loadBoothPhotos()
+    }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [loadBoothPhotos])
+
+  const closeBooth = useCallback(() => {
+    setOpenBooth(null)
+    setConfirmDelete(false)
+    setDeleteError('')
   }, [])
 
   useEscape(open !== null && (() => setOpen(null)), LAYER.dialog)
+  useEscape(openBooth !== null && closeBooth, LAYER.dialog)
 
   useEffect(() => {
     if (open === null || !photos) return
@@ -56,6 +89,51 @@ export default function Memories() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, photos])
+
+  useEffect(() => {
+    if (openBooth === null || !boothPhotos || boothPhotos.length === 0) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        setConfirmDelete(false)
+        setDeleteError('')
+        setOpenBooth((i) => (i === null ? i : (i + 1) % boothPhotos.length))
+      }
+      if (e.key === 'ArrowRight') {
+        setConfirmDelete(false)
+        setDeleteError('')
+        setOpenBooth((i) => (i === null ? i : (i - 1 + boothPhotos.length) % boothPhotos.length))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openBooth, boothPhotos])
+
+  const activeBooth = openBooth !== null && boothPhotos ? boothPhotos[openBooth] ?? null : null
+  const activeBoothToken = activeBooth ? readBoothToken(activeBooth.id) : null
+  const canDeleteBooth = Boolean(activeBooth && (role === 'admin' || activeBoothToken))
+
+  async function handleDeleteBooth(photo: BoothPhoto) {
+    if (deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const token = readBoothToken(photo.id)
+      const headers = token ? { 'x-booth-delete-token': token } : undefined
+      await api(`/api/booth/photos/${photo.id}`, { method: 'DELETE', headers })
+      removeBoothToken(photo.id)
+      setBoothPhotos((prev) => {
+        const next = (prev ?? []).filter((p) => p.id !== photo.id)
+        if (next.length === 0) setOpenBooth(null)
+        else setOpenBooth((i) => (i === null ? null : Math.min(i, next.length - 1)))
+        return next
+      })
+      setConfirmDelete(false)
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'מחיקת התמונה נכשלה')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const albumButton = memories?.albumUrl && (
     <a className="btn btn-pink" href={memories.albumUrl} target="_blank" rel="noreferrer">
@@ -92,6 +170,39 @@ export default function Memories() {
             פתיחת עמדת הצילום
           </a>
         </div>
+      )}
+
+      {boothPhotos && boothPhotos.length > 0 && (
+        <section className="space-y-4" aria-label="תמונות מעמדת הצילום">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className="font-display text-2xl">תמונות מעמדת הצילום</h2>
+              <span className="lcd text-lg">{boothPhotos.length === 1 ? 'סטריפ אחד' : `${boothPhotos.length} סטריפים`}</span>
+            </div>
+            {role === 'admin' && (
+              <a className="btn btn-sm" href="/api/admin/booth/export.zip" download>
+                הורדת כל התמונות (ZIP)
+              </a>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {boothPhotos.map((photo, i) => (
+              <button
+                key={photo.id}
+                onClick={() => {
+                  setOpen(null)
+                  setConfirmDelete(false)
+                  setDeleteError('')
+                  setOpenBooth(i)
+                }}
+                className={`polaroid block w-full cursor-zoom-in pb-3 transition-transform hover:relative hover:z-10 hover:scale-[1.03] hover:rotate-0 ${TILTS[i % TILTS.length]}`}
+                aria-label={`פתיחת סטריפ ${i + 1}`}
+              >
+                <img src={photo.src} width={photo.width} height={photo.height} alt="" loading="lazy" className="h-auto w-full bg-paper" />
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {photos === null && <p className="pixel text-center text-2xl">מפתחים תמונות...</p>}
@@ -144,6 +255,79 @@ export default function Memories() {
               הבאה
             </button>
             <button className="btn btn-pink pixel text-xl" onClick={() => setOpen(null)}>
+              סגירה
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeBooth && boothPhotos && openBooth !== null && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-ink/90 p-4 pb-24"
+          role="dialog"
+          aria-label="צפייה בסטריפ מעמדת הצילום"
+          onClick={closeBooth}
+        >
+          <img
+            src={activeBooth.src}
+            alt="סטריפ מעמדת הצילום"
+            className="max-h-full max-w-full border-[6px] border-white object-contain shadow-chunk-lg"
+            onClick={(e) => e.stopPropagation()}
+          />
+          {deleteError && (
+            <p className="rounded-lg border-2 border-ink bg-pink px-3 py-1 font-bold text-white" onClick={(e) => e.stopPropagation()}>
+              {deleteError}
+            </p>
+          )}
+          <div className="absolute inset-x-0 bottom-4 flex flex-wrap items-center justify-center gap-2 px-4 sm:gap-3" onClick={(e) => e.stopPropagation()}>
+            {boothPhotos.length > 1 && (
+              <>
+                <button
+                  className="btn btn-plain pixel text-xl"
+                  onClick={() => {
+                    setConfirmDelete(false)
+                    setDeleteError('')
+                    setOpenBooth((openBooth - 1 + boothPhotos.length) % boothPhotos.length)
+                  }}
+                  aria-label="התמונה הקודמת"
+                >
+                  הקודמת
+                </button>
+                <span className="lcd text-xl">
+                  {openBooth + 1}/{boothPhotos.length}
+                </span>
+                <button
+                  className="btn btn-plain pixel text-xl"
+                  onClick={() => {
+                    setConfirmDelete(false)
+                    setDeleteError('')
+                    setOpenBooth((openBooth + 1) % boothPhotos.length)
+                  }}
+                  aria-label="התמונה הבאה"
+                >
+                  הבאה
+                </button>
+              </>
+            )}
+            <a className="btn btn-teal text-base" href={activeBooth.src} download={`booth-${activeBooth.id}.jpg`}>
+              הורדה
+            </a>
+            {canDeleteBooth &&
+              (!confirmDelete ? (
+                <button className="btn btn-plain text-base text-red-700" onClick={() => setConfirmDelete(true)}>
+                  מחיקה
+                </button>
+              ) : (
+                <>
+                  <button className="btn btn-pink text-base" disabled={deleting} onClick={() => handleDeleteBooth(activeBooth)}>
+                    {deleting ? 'מוחק...' : 'אישור מחיקה'}
+                  </button>
+                  <button className="btn btn-plain text-base" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                    ביטול
+                  </button>
+                </>
+              ))}
+            <button className="btn btn-pink pixel text-xl" onClick={closeBooth}>
               סגירה
             </button>
           </div>

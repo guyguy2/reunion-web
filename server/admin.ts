@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Config } from './config.ts'
 import { removeBranding, uploadBranding } from './branding.ts'
+import { buildBoothZip } from './booth.ts'
 import { getCounter, type Db, type TagRow } from './db.ts'
 import { requireAdmin, type AppEnv } from './auth.ts'
 import { MAX_SCENE_BYTES, MAX_UPLOAD_BYTES, readImageField } from './images.ts'
@@ -387,6 +388,18 @@ export function adminRoutes(config: Config, db: Db, hooks?: { clearPinLockout(pe
 
   admin.post('/branding/:name', (c) => uploadBranding(c, config))
   admin.delete('/branding/:name', (c) => removeBranding(c, config))
+
+  // ---- Photo booth: bulk ZIP download for moving strips to Google Photos after the event ----
+  admin.get('/booth/export.zip', (c) => {
+    const { buffer, count } = buildBoothZip(db, config.dataDir)
+    if (count === 0) return c.json({ error: 'עדיין אין תמונות מעמדת הצילום' }, 404)
+    const stamp = new Date().toISOString().slice(0, 10)
+    return c.body(new Uint8Array(buffer), 200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="reunion-booth-${stamp}.zip"`,
+      'Cache-Control': 'no-store',
+    })
+  })
 
   return admin
 }

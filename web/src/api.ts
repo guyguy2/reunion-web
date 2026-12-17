@@ -144,6 +144,14 @@ export interface Credit {
   note?: string
 }
 
+export interface BoothPhoto {
+  id: number
+  src: string
+  width: number
+  height: number
+  createdAt: string
+}
+
 export interface EventInfo {
   title: string
   tagline: string
@@ -209,8 +217,11 @@ function reactorKey(): string | null {
   }
 }
 
-export async function api<T = unknown>(path: string, init: { method?: string; json?: unknown; body?: BodyInit } = {}): Promise<T> {
-  const headers: Record<string, string> = {}
+export async function api<T = unknown>(
+  path: string,
+  init: { method?: string; json?: unknown; body?: BodyInit; headers?: Record<string, string> } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { ...init.headers }
   const token = editToken.get()
   if (token) headers['x-edit-token'] = token
   const reactor = path.startsWith('/api/quotes') ? reactorKey() : null

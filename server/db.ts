@@ -131,6 +131,15 @@ export interface NoteRow {
   created_at: string
 }
 
+export interface BoothPhotoRow {
+  id: number
+  path: string
+  width: number
+  height: number
+  delete_token_hash: string
+  created_at: string
+}
+
 // Each entry runs once, in order. Append only; never edit a shipped migration.
 const MIGRATIONS: string[] = [
   `
@@ -308,6 +317,16 @@ const MIGRATIONS: string[] = [
   CREATE TABLE note_alerts (
     person_id INTEGER PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE,
     sent_at TEXT NOT NULL
+  );
+  `,
+  `
+  CREATE TABLE booth_photos (
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    delete_token_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
 ]

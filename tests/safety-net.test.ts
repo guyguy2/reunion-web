@@ -105,6 +105,7 @@ describe('admin routes are for organizers only', () => {
     ['POST', '/demo'],
     ['POST', '/branding/:name', { file: 'file' }],
     ['DELETE', '/branding/:name'],
+    ['GET', '/booth/export.zip'],
   ]
 
   let member: string

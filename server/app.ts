@@ -27,6 +27,7 @@ import { getScene, listScenes, serializeTag } from './scenes.ts'
 import { adminRoutes } from './admin.ts'
 import { brandingRoutes, MAX_BRANDING_BYTES } from './branding.ts'
 import { albumPhotos, albumVideos } from './album.ts'
+import { addBoothPhoto, deleteBoothPhoto, listBoothPhotos } from './booth.ts'
 import { addTape, listTapes } from './tapes.ts'
 import { addVideo, albumVideoEntries, listVideos } from './videos.ts'
 import { addQuote, addQuoteComment, listQuotes, reactToQuote } from './quotes.ts'
@@ -82,6 +83,7 @@ const smallBody = limitBody(64 * 1024)
 // Uploads and organizer imports get room for their file. Every other API request is a small JSON body.
 const largeBodies: [RegExp, MiddlewareHandler][] = [
   [/^\/api\/me\/photo\/[^/]+$/, limitBody(MAX_UPLOAD_BYTES + MB)],
+  [/^\/api\/booth\/photos$/, limitBody(MAX_UPLOAD_BYTES + MB)],
   [/^\/api\/admin\/people\/[^/]+\/photo\/[^/]+$/, limitBody(MAX_UPLOAD_BYTES + MB)],
   [/^\/api\/admin\/scenes$/, limitBody(MAX_SCENE_BYTES + MB)],
   [/^\/api\/admin\/branding\/[^/]+$/, limitBody(MAX_BRANDING_BYTES + MB)],
@@ -110,6 +112,7 @@ export function createApp(config: Config, db: Db = openDb(config.dataDir), maile
   const feedbackPerDay = createThrottle({ max: 50, windowMs: DAY })
   const linksPerClient = createThrottle({ max: 10, windowMs: 10 * MINUTE })
   const linksPerPerson = createThrottle({ max: 5, windowMs: DAY, globalMax: 100 })
+  const boothUploads = createThrottle({ max: 120, windowMs: 10 * MINUTE })
 
   app.use('*', async (c, next) => {
     await next()
@@ -201,6 +204,30 @@ export function createApp(config: Config, db: Db = openDb(config.dataDir), maile
   app.get('/api/event', (c) => c.json({ ...loadEvent(), credits: listCredits(db), visits: getCounter(db, 'visits'), booth: hasBooth() }))
 
   app.get('/api/memories/photos', async (c) => c.json(await albumPhotos(process.env.GOOGLE_PHOTOS_ALBUM_URL ?? '')))
+
+  // Photo booth strips uploaded by signed-in classmates (and deleted by the creating browser or admin).
+  app.get('/api/booth/photos', (c) => c.json(listBoothPhotos(db)))
+
+  app.post('/api/booth/photos', async (c) => {
+    if (!boothUploads.allow(clientKey(c))) return c.json({ error: 'יותר מדי העלאות. נסו שוב בעוד כמה דקות.' }, 429)
+    try {
+      const buf = await readImageField(c, 'photo', MAX_UPLOAD_BYTES)
+      const { photo, deleteToken } = await addBoothPhoto(db, config.dataDir, buf)
+      return c.json({ ...photo, deleteToken }, 201)
+    } catch (err) {
+      return badRequest(c, err, 'לא הצלחנו לשמור את התמונה')
+    }
+  })
+
+  app.delete('/api/booth/photos/:id', (c) => {
+    const result = deleteBoothPhoto(db, config.dataDir, Number(c.req.param('id')), {
+      admin: c.get('role') === 'admin',
+      deleteToken: c.req.header('x-booth-delete-token'),
+    })
+    if (result === 'not_found') return c.json({ error: 'התמונה לא נמצאה' }, 404)
+    if (result === 'forbidden') return c.json({ error: 'אין הרשאה למחוק את התמונה הזו' }, 403)
+    return c.json({ ok: true })
+  })
 
   app.get('/api/scenes', (c) => c.json(listScenes(db)))
 
