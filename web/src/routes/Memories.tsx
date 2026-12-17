@@ -87,6 +87,18 @@ export default function Memories() {
         </p>
       </div>
 
+      {event?.booth && (
+        <div className="chunk flex flex-wrap items-center justify-between gap-4 bg-sky p-5 shadow-chunk sm:p-6">
+          <div>
+            <h2 className="font-display text-2xl">עמדת הצילום</h2>
+            <p className="mt-1 text-lg">הצטלמו לסטריפ תמונות של המחזור, ישר מהטלפון או מהאייפד.</p>
+          </div>
+          <a className="btn btn-pink shrink-0" href="/booth" target="_blank" rel="noreferrer">
+            פתיחת עמדת הצילום
+          </a>
+        </div>
+      )}
+
       {photos === null && <p className="pixel text-center text-2xl">מפתחים תמונות...</p>}
 
       {photos && photos.length > 0 && (

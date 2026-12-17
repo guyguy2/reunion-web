@@ -127,6 +127,8 @@ export function createApp(config: Config, db: Db = openDb(config.dataDir), maile
   app.route('/branding', brandingRoutes(config))
 
   // Standalone photo booth page. Kept out of git in DATA_DIR/booth/index.html because it carries the school's name and emblem.
+  const boothFile = path.join(config.dataDir, 'booth', 'index.html')
+  const hasBooth = () => fs.existsSync(boothFile) && fs.statSync(boothFile).isFile()
   const serveBooth = (c: Context) => sendFile(c, path.join(config.dataDir, 'booth'), 'index.html', 'no-cache')
   app.get('/booth', serveBooth)
   app.get('/booth/', serveBooth)
@@ -196,7 +198,7 @@ export function createApp(config: Config, db: Db = openDb(config.dataDir), maile
   })
 
   // The credits live in the database, not in EVENT_JSON, so the organizers can edit them from the site.
-  app.get('/api/event', (c) => c.json({ ...loadEvent(), credits: listCredits(db), visits: getCounter(db, 'visits') }))
+  app.get('/api/event', (c) => c.json({ ...loadEvent(), credits: listCredits(db), visits: getCounter(db, 'visits'), booth: hasBooth() }))
 
   app.get('/api/memories/photos', async (c) => c.json(await albumPhotos(process.env.GOOGLE_PHOTOS_ALBUM_URL ?? '')))
 

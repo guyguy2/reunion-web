@@ -161,12 +161,14 @@ describe('photo booth', () => {
       expect(res.status, url).toBe(404)
       expect(await res.text(), url).not.toBe(INDEX_HTML)
     }
+    expect(((await (await app.request('/api/event', { headers: { Cookie: member } })).json()) as { booth: boolean }).booth).toBe(false)
   })
 
   it('serves DATA_DIR/booth/index.html without a session at /booth and /booth/, never cached, and rejects subpaths', async () => {
     fs.mkdirSync(boothDir, { recursive: true })
     fs.writeFileSync(boothFile, BOOTH_HTML)
     try {
+      expect(((await (await app.request('/api/event', { headers: { Cookie: member } })).json()) as { booth: boolean }).booth).toBe(true)
       for (const url of ['/booth', '/booth/']) {
         const res = await app.request(url)
         expect(res.status, url).toBe(200)

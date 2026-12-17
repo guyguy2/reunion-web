@@ -158,6 +158,8 @@ export interface EventInfo {
   /** Whoever helped build the site or fill it with material. Edited by the organizers, kept in the database. */
   credits?: Credit[]
   visits: number
+  /** Whether the standalone photo booth is installed at /booth. */
+  booth?: boolean
 }
 
 export class ApiError extends Error {

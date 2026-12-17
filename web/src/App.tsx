@@ -87,6 +87,20 @@ function Shell() {
             </span>
           )}
         </NavLink>
+        {event?.booth && (
+          <a
+            href="/booth"
+            target="_blank"
+            rel="noreferrer"
+            title="עמדת צילום"
+            className="flex items-center gap-1.5 rounded-full border-[3px] border-ink bg-white p-1 text-sm font-bold whitespace-nowrap hover:bg-sun sm:px-3 sm:py-0.5"
+          >
+            <svg viewBox="0 0 24 24" className="size-4 fill-ink" aria-hidden="true">
+              <path d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9zm3 4.5A4.5 4.5 0 1 1 7.5 13 4.5 4.5 0 0 1 12 8.5zm0 2A2.5 2.5 0 1 0 14.5 13 2.5 2.5 0 0 0 12 10.5z" />
+            </svg>
+            <span className="sr-only sm:not-sr-only">עמדת צילום</span>
+          </a>
+        )}
         <Feedback />
         <button
           className="cursor-pointer text-sm font-bold underline decoration-2 underline-offset-2 opacity-70 hover:opacity-100"
